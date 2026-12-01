@@ -59,9 +59,13 @@ label.big{cursor:pointer;touch-action:manipulation;-webkit-user-select:none}
 </head>
 <body>
 <header><div class="logo">Edu<span>Mind</span> AI</div><button id="gear" aria-label="Налаштування" style="font-size:22px;min-width:44px;min-height:44px">⚙️</button></header>
-<div class="card" id="keyCard" style="display:none"><p class="h">Безкоштовний AI (Google Gemini)</p>
+<div class="card" id="keyCard" style="display:none"><p class="h">Налаштування</p>
 <p class="sub" style="margin:0 0 10px">Створіть безкоштовний ключ на <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--accent)">aistudio.google.com/apikey</a> і вставте сюди. Ключ зберігається лише у вашому браузері.</p>
 <input id="key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="API-ключ" style="width:100%;font-size:16px;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--text);-webkit-appearance:none;-webkit-user-select:text;user-select:text">
+<p class="h" style="margin-top:16px">Стиль відповіді</p><div class="chips" id="stChips"></div>
+<p class="h" style="margin-top:14px">Мова відповіді</p><div class="chips" id="lgChips"></div>
+<p class="h" style="margin-top:14px">Мої правила для AI</p>
+<textarea id="rules" maxlength="500" placeholder="Наприклад: завжди пиши коротко, без води. Спочатку відповідь, потім пояснення."></textarea>
 <button class="go" id="keySave">Зберегти</button></div>
 
 <main id="scan" class="view on">
@@ -136,7 +140,7 @@ async function analyze(image,subject,note,onText){
     'Спочатку коротко перепиши умову. Потім розв’яжи завдання покроково, з поясненням кожного кроку так, щоб учень зрозумів логіку. '+
     'В кінці окремим рядком дай «Відповідь: …». Відповідай українською, звичайним текстом без markdown-розмітки (без #, **, таблиць); формули записуй простим текстом. '+
     'Якщо фото нечітке або завдання не видно — прямо скажи про це і попроси зробити краще фото. '+
-    (note&&note.trim()?'Побажання учня: '+note.trim():'');
+    (note&&note.trim()?'Побажання учня: '+note.trim():'')+prefsText();
   let res;
   try{res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:'image/jpeg',data:image.split(',')[1]}}]}]})})}
   catch(e){throw {code:'network'}}
@@ -181,8 +185,24 @@ document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t));
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===t.dataset.v));
   window.scrollTo(0,0)});
+const STYLES=['Тільки відповідь','Коротко','Покроково'],LANGS=['Українська','English'];
+let prefs={style:'Покроково',lang:'Українська',rules:''};
+try{Object.assign(prefs,JSON.parse(localStorage.getItem('edumind_prefs')||'{}'))}catch(e){}
+function chipRow(id,arr,key){const el=$(id);
+  el.innerHTML=arr.map(v=>`<button class="chip${prefs[key]===v?' on':''}">${v}</button>`).join('');
+  el.onclick=e=>{const b=e.target.closest('.chip');if(!b)return;prefs[key]=b.textContent;
+    el.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===b))}}
+chipRow('stChips',STYLES,'style');chipRow('lgChips',LANGS,'lang');
+$('rules').value=prefs.rules||'';
+function savePrefs(){prefs.rules=$('rules').value.trim().slice(0,500);try{localStorage.setItem('edumind_prefs',JSON.stringify(prefs))}catch(e){}}
+function prefsText(){
+  const m={'Тільки відповідь':'Дай ТІЛЬКИ остаточну відповідь в одному-двох рядках: без переписування умови, без пояснень і без кроків.',
+    'Коротко':'Відповідай максимально коротко: 2-4 речення чи кроки, без води.',
+    'Покроково':'Розв’яжи покроково з поясненням кожного кроку.'};
+  return ' НАЛАШТУВАННЯ УЧНЯ (вони мають пріоритет над усіма попередніми вказівками щодо формату і довжини): '+m[prefs.style]+' Мова відповіді: '+prefs.lang+'.'+(prefs.rules?' Додаткові правила учня: '+prefs.rules:'');
+}
 $('gear').onclick=()=>{const c=$('keyCard');c.style.display=c.style.display==='none'?'block':'none';$('key').value=getKey()};
-$('keySave').onclick=()=>{try{localStorage.setItem('edumind_key',$('key').value.trim())}catch(e){}$('keyCard').style.display='none'};
+$('keySave').onclick=()=>{try{localStorage.setItem('edumind_key',$('key').value.trim())}catch(e){}savePrefs();$('keyCard').style.display='none'};
 if(!getKey())$('keyCard').style.display='block';
 </script>
 </body>
