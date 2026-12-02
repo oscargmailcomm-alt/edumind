@@ -67,6 +67,7 @@ header,main,#keyCard{position:relative;z-index:1}
 .seg button{flex:1;min-height:44px;border-radius:12px;font-weight:600;color:var(--muted)}
 .seg button.on{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#1a0d00}
 .qi{width:56px;height:56px;border-radius:12px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:26px;flex:none}
+#key{-webkit-text-security:disc}
 </style>
 </head>
 <body>
@@ -74,8 +75,9 @@ header,main,#keyCard{position:relative;z-index:1}
 <header><div class="logo"><span>『𝐎𝐒𝐂𝐀𝐑』</span></div><button id="gear" aria-label="Налаштування" style="font-size:22px;min-width:44px;min-height:44px">⚙️</button></header>
 <div class="card" id="keyCard" style="display:none"><p class="h">Налаштування</p>
 <p class="sub" style="margin:0 0 10px">Створіть безкоштовний ключ на <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--accent)">aistudio.google.com/apikey</a> і вставте сюди. Ключ зберігається лише у вашому браузері.</p>
-<input id="key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="API-ключ" style="width:100%;font-size:16px;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--text);-webkit-appearance:none;-webkit-user-select:text;user-select:text">
+<input id="key" type="text" name="gemini_api_key" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="API-ключ" style="width:100%;font-size:16px;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--text);-webkit-appearance:none;-webkit-user-select:text;user-select:text">
 <p id="keyStat" class="sub" style="margin:8px 0 0"></p>
+<button class="chip" id="keyTest" style="margin-top:6px">Перевірити ключ</button>
 <p class="h" style="margin-top:16px">Стиль відповіді</p><div class="chips" id="stChips"></div>
 <p class="h" style="margin-top:14px">Мова відповіді</p><div class="chips" id="lgChips"></div>
 <p class="h" style="margin-top:14px">Фото-фон</p><div class="chips" id="bgChips"></div>
@@ -159,7 +161,10 @@ let MEMK='';
 function fieldKey(){const f=document.getElementById('key');return f?f.value.replace(/[\s\"'“”‘’]/g,''):''}
 function getKey(){let s='';try{s=localStorage.getItem('edumind_key')||''}catch(e){}return fieldKey()||s||MEMK}
 function setKey(v){v=v.replace(/[\s\"'“”‘’]/g,'');MEMK=v;try{localStorage.setItem('edumind_key',v);return localStorage.getItem('edumind_key')===v}catch(e){return false}}
-function keyStatus(){const k=getKey();$('keyStat').textContent=k?'✅ Ключ збережено (…'+k.slice(-4)+')':'⚠️ Ключ ще не збережено'}
+function keyStatus(){const k=getKey();
+  if(!k){$('keyStat').textContent='⚠️ Ключ ще не збережено';return}
+  const ok=/^AIza[0-9A-Za-z_-]{35}$/.test(k);
+  $('keyStat').textContent=(ok?'✅ ':'⚠️ ')+'Ключ: '+k.slice(0,4)+'…'+k.slice(-4)+' ('+k.length+' символів)'+(ok?'':' — це не схоже на ключ Gemini: він має починатися з AIza і мати 39 символів')}
 let MODELS_CACHE=null;
 async function pickModels(key){
   if(MODELS_CACHE)return MODELS_CACHE;
@@ -315,6 +320,12 @@ $('keySave').onclick=()=>{const v=$('key').value.trim();let ok=true;
   if(!ok){$('keyStat').textContent='⚠️ Браузер не дозволяє зберігати ключ (приватна вкладка?). Ключ діє, поки сторінка відкрита.'}
   if(!getKey()){return}
   b.textContent='Збережено ✓';setTimeout(()=>{b.textContent='Зберегти';$('keyCard').style.display='none'},ok?700:2500)};
+$('keyTest').onclick=async()=>{const k=getKey();if(!k){keyStatus();return}
+  $('keyStat').textContent='Перевіряю…';
+  try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key='+encodeURIComponent(k));
+    if(r.ok){MODELS_CACHE=null;$('keyStat').textContent='✅ Ключ працює!'}
+    else{let m='';try{m=(await r.json()).error.message}catch(_){}$('keyStat').textContent='❌ Ключ не працює ('+r.status+'): '+m}
+  }catch(e){$('keyStat').textContent='❌ Немає зв’язку з Google'}};
 $('key').oninput=()=>{const v=fieldKey();if(v)setKey(v);keyStatus()};
 if(!getKey())$('keyCard').style.display='block';keyStatus();
 </script>
