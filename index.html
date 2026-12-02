@@ -75,6 +75,7 @@ header,main,#keyCard{position:relative;z-index:1}
 <div class="card" id="keyCard" style="display:none"><p class="h">Налаштування</p>
 <p class="sub" style="margin:0 0 10px">Створіть безкоштовний ключ на <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--accent)">aistudio.google.com/apikey</a> і вставте сюди. Ключ зберігається лише у вашому браузері.</p>
 <input id="key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="API-ключ" style="width:100%;font-size:16px;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--text);-webkit-appearance:none;-webkit-user-select:text;user-select:text">
+<p id="keyStat" class="sub" style="margin:8px 0 0"></p>
 <p class="h" style="margin-top:16px">Стиль відповіді</p><div class="chips" id="stChips"></div>
 <p class="h" style="margin-top:14px">Мова відповіді</p><div class="chips" id="lgChips"></div>
 <p class="h" style="margin-top:14px">Фото-фон</p><div class="chips" id="bgChips"></div>
@@ -154,7 +155,10 @@ function load(f,done){
 $('px').onclick=()=>{img=null;$('pv').style.display='none';$('go').disabled=true;$('res').style.display='none'};
 
 const MODEL='gemini-flash-latest';
-function getKey(){try{return localStorage.getItem('edumind_key')||''}catch(e){return ''}}
+let MEMK='';
+function getKey(){try{return localStorage.getItem('edumind_key')||MEMK}catch(e){return MEMK}}
+function setKey(v){MEMK=v;try{localStorage.setItem('edumind_key',v);return localStorage.getItem('edumind_key')===v}catch(e){return false}}
+function keyStatus(){const k=getKey();$('keyStat').textContent=k?'✅ Ключ збережено (…'+k.slice(-4)+')':'⚠️ Ключ ще не збережено'}
 function dataToBlob(d){const p=d.split(','),bin=atob(p[1]),u=new Uint8Array(bin.length);
   for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:'image/jpeg'})}
 
@@ -191,7 +195,7 @@ $('go').onclick=async()=>{
   }catch(e){
     show();out.className='txt err';
     const c=e&&e.code;if(c==='nokey')$('keyCard').style.display='block';
-    out.textContent=c==='nokey'?'Спочатку вставте безкоштовний API-ключ Gemini (кнопка ⚙️).':c==='http_429'?'Ліміт безкоштовного AI вичерпано. Зачекайте хвилину й спробуйте знову.':(c==='http_400'||c==='http_403')?'Ключ не підійшов. Перевірте API-ключ у налаштуваннях (⚙️).':c==='network'?'Немає з’єднання або запит заблоковано. Перевірте інтернет.':c==='not_granted'?'Потрібен дозвіл на доступ до Claude. Натисніть «Розв’язати» ще раз і підтвердіть.':
+    out.textContent=c==='nokey'?'Ключ Gemini не знайдено. Натисніть ⚙️, вставте ключ і «Зберегти». Якщо ви вже вставляли його, пам’ятайте: у приватній вкладці та в ярлику на головному екрані ключ зберігається окремо — вставте його там ще раз.':c==='http_429'?'Ліміт безкоштовного AI вичерпано. Зачекайте хвилину й спробуйте знову.':(c==='http_400'||c==='http_403')?'Ключ не підійшов. Перевірте API-ключ у налаштуваннях (⚙️).':c==='network'?'Немає з’єднання або запит заблоковано. Перевірте інтернет.':c==='not_granted'?'Потрібен дозвіл на доступ до Claude. Натисніть «Розв’язати» ще раз і підтвердіть.':
       c==='rate_limited'?'Забагато запитів. Зачекайте хвилину й спробуйте знову.':
       c==='unavailable'?'AI працює, коли сторінку відкрито в Safari за посиланням claude.ai і ви увійшли в акаунт.':
       'Не вдалося отримати відповідь. Спробуйте ще раз.';
@@ -276,13 +280,18 @@ $('ask').onclick=async()=>{
     show();out.className='txt err';
     if(e&&e.code==='nokey')$('keyCard').style.display='block';
     const c=e&&e.code;
-    out.textContent=c==='nokey'?'Спочатку вставте безкоштовний API-ключ Gemini (кнопка ⚙️).':c==='http_429'?'Ліміт безкоштовного AI вичерпано. Зачекайте хвилину й спробуйте знову.':(c==='http_400'||c==='http_403')?'Ключ не підійшов. Перевірте API-ключ у налаштуваннях (⚙️).':c==='network'?'Немає з’єднання або запит заблоковано. Перевірте інтернет.':'Не вдалося отримати відповідь. Спробуйте ще раз.';
+    out.textContent=c==='nokey'?'Ключ Gemini не знайдено. Натисніть ⚙️, вставте ключ і «Зберегти». Якщо ви вже вставляли його, пам’ятайте: у приватній вкладці та в ярлику на головному екрані ключ зберігається окремо — вставте його там ще раз.':c==='http_429'?'Ліміт безкоштовного AI вичерпано. Зачекайте хвилину й спробуйте знову.':(c==='http_400'||c==='http_403')?'Ключ не підійшов. Перевірте API-ключ у налаштуваннях (⚙️).':c==='network'?'Немає з’єднання або запит заблоковано. Перевірте інтернет.':'Не вдалося отримати відповідь. Спробуйте ще раз.';
   }
   $('spin').style.display='none';$('ask').disabled=false;
 };
-$('gear').onclick=()=>{const c=$('keyCard');c.style.display=c.style.display==='none'?'block':'none';$('key').value=getKey()};
-$('keySave').onclick=()=>{try{localStorage.setItem('edumind_key',$('key').value.trim())}catch(e){}savePrefs();$('keyCard').style.display='none'};
-if(!getKey())$('keyCard').style.display='block';
+$('gear').onclick=()=>{const c=$('keyCard');c.style.display=c.style.display==='none'?'block':'none';$('key').value=getKey();keyStatus()};
+$('keySave').onclick=()=>{const v=$('key').value.trim();let ok=true;
+  if(v)ok=setKey(v);savePrefs();keyStatus();
+  const b=$('keySave');
+  if(!ok){$('keyStat').textContent='⚠️ Браузер не дозволяє зберігати ключ (приватна вкладка?). Ключ діє, поки сторінка відкрита.'}
+  if(!getKey()){return}
+  b.textContent='Збережено ✓';setTimeout(()=>{b.textContent='Зберегти';$('keyCard').style.display='none'},ok?700:2500)};
+if(!getKey())$('keyCard').style.display='block';keyStatus();
 </script>
 </body>
 </html>
