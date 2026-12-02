@@ -163,32 +163,48 @@ function getKey(){let s='';try{s=localStorage.getItem('edumind_key')||''}catch(e
 function setKey(v){v=v.replace(/[\s\"'“”‘’]/g,'');MEMK=v;try{localStorage.setItem('edumind_key',v);return localStorage.getItem('edumind_key')===v}catch(e){return false}}
 function keyStatus(){const k=getKey();
   if(!k){$('keyStat').textContent='⚠️ Ключ ще не збережено';return}
-  const ok=/^AIza[0-9A-Za-z_-]{35}$/.test(k);
-  $('keyStat').textContent=(ok?'✅ ':'⚠️ ')+'Ключ: '+k.slice(0,4)+'…'+k.slice(-4)+' ('+k.length+' символів)'+(ok?'':' — це не схоже на ключ Gemini: він має починатися з AIza і мати 39 символів')}
+  const ok=/^(AIza[0-9A-Za-z_-]{35}|AQ\.[0-9A-Za-z_.-]{20,})$/.test(k);
+  $('keyStat').textContent=(ok?'✅ ':'⚠️ ')+'Ключ: '+k.slice(0,4)+'…'+k.slice(-4)+' ('+k.length+' символів)'+(ok?'':' — це не схоже на ключ Gemini: він має починатися з AIza або AQ.')}
+async function gfetch(path,key,body){
+  const base='https://generativelanguage.googleapis.com/v1beta/'+path;
+  const opt=h=>body?{method:'POST',headers:Object.assign({'Content-Type':'application/json'},h),body:JSON.stringify(body)}:{headers:h};
+  let r=null;
+  try{r=await fetch(base,opt({'x-goog-api-key':key}))}catch(e){r=null}
+  if(!r||r.status===400||r.status===401||r.status===403){
+    try{const r2=await fetch(base+(base.includes('?')?'&':'?')+'key='+encodeURIComponent(key),opt({}));if(!r||r2.ok)return r2}
+    catch(e){if(!r)throw e}
+  }
+  return r;
+}
 let MODELS_CACHE=null;
 async function pickModels(key){
   if(MODELS_CACHE)return MODELS_CACHE;
   let all=[];
   try{
-    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key='+encodeURIComponent(key));
+    const r=await gfetch('models?pageSize=200',key);
     if(r.ok){const j=await r.json();
       all=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')&&/flash/.test(m.name)&&!/(image|tts|audio|live|embedding|thinking|8b|robotics|computer)/.test(m.name)).map(m=>m.name.replace('models/',''));}
   }catch(e){}
   const stable=all.filter(n=>!/(preview|exp)/.test(n));
   let list=stable.length?stable:all;
   const score=n=>{const m=n.match(/gemini-(\d+(?:\.\d+)?)/);return (m?parseFloat(m[1]):0)*10-(/lite/.test(n)?1:0)};
-  list=list.slice().sort((a,b)=>score(b)-score(a));
-  MODELS_CACHE=list.length?list:['gemini-flash-latest','gemini-3.8-flash','gemini-2.5-flash'];
+  const fb=['gemini-3.8-flash','gemini-3.5-flash-lite','gemini-flash-latest','gemini-flash-lite-latest'];
+  list=Array.from(new Set(list.concat(fb))).sort((a,b)=>score(b)-score(a));
+  MODELS_CACHE=list;
   return MODELS_CACHE;
 }
 async function gemCall(key,parts){
-  const models=(await pickModels(key)).slice(0,5);
+  const models=(await pickModels(key)).slice(0,6);
   let last=null;const tried=[];
   for(const m of models){
-    let res;
-    try{res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts}]})})}
-    catch(e){throw {code:'network'}}
-    let j=null;try{j=await res.json()}catch(_){}
+    let res,j=null;
+    for(let a=0;a<3;a++){
+      try{res=await gfetch('models/'+m+':generateContent',key,{contents:[{parts}]})}
+      catch(e){throw {code:'network'}}
+      j=null;try{j=await res.json()}catch(_){}
+      if(res.status!==503||a===2)break;
+      await new Promise(r=>setTimeout(r,1500*(a+1)));
+    }
     if(res.ok){
       const t=((j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('');
       if(!t)throw {code:'empty',msg:(j&&j.promptFeedback&&j.promptFeedback.blockReason)||''};
@@ -322,7 +338,7 @@ $('keySave').onclick=()=>{const v=$('key').value.trim();let ok=true;
   b.textContent='Збережено ✓';setTimeout(()=>{b.textContent='Зберегти';$('keyCard').style.display='none'},ok?700:2500)};
 $('keyTest').onclick=async()=>{const k=getKey();if(!k){keyStatus();return}
   $('keyStat').textContent='Перевіряю…';
-  try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key='+encodeURIComponent(k));
+  try{const r=await gfetch('models?pageSize=1',k);
     if(r.ok){MODELS_CACHE=null;$('keyStat').textContent='✅ Ключ працює!'}
     else{let m='';try{m=(await r.json()).error.message}catch(_){}$('keyStat').textContent='❌ Ключ не працює ('+r.status+'): '+m}
   }catch(e){$('keyStat').textContent='❌ Немає зв’язку з Google'}};
